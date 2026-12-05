@@ -25,25 +25,44 @@ def home():
 def health():
     return {"status": "ok"}
 
+
+
 @app.post("/interviews/start")
 def start_interview(payload: StartRequest, db: Session = Depends(get_db)):
-    result = question_graph.invoke({
-        "role": payload.role,
-        "difficulty": payload.difficulty
-    })
-    interview = Interview(
-        role=payload.role,
-        difficulty=payload.difficulty,
-        question=result["question"]
-    )
-    db.add(interview)
-    db.commit()
-    db.refresh(interview)
+    questions = []
+    previous_questions = []
+
+    for i in range(5):
+        result = question_graph.invoke({
+            "role": payload.role,
+            "difficulty": payload.difficulty,
+            "question_number": i + 1,
+            "previous_questions": previous_questions
+        })
+
+        question = result["question"]
+
+        interview = Interview(
+            role=payload.role,
+            difficulty=payload.difficulty,
+            question=question
+        )
+
+        db.add(interview)
+        db.commit()
+        db.refresh(interview)
+
+        questions.append({
+            "interview_id": interview.id,
+            "question": question
+        })
+
+        previous_questions.append(question)
+
     return {
-        "interview_id": interview.id,
-        "role": interview.role,
-        "difficulty": interview.difficulty,
-        "question": interview.question
+        "role": payload.role,
+        "difficulty": payload.difficulty,
+        "questions": questions
     }
 
 @app.post("/interviews/answer")
